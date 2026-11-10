@@ -57,6 +57,12 @@ func GetCluster(name string) (*Cluster, bool) {
 // DeleteCluster deletes a cluster.
 // Currently, the cluster must be empty.
 func DeleteCluster(clustername string, force bool) error {
+	release, err := beginmutation()
+	if err != nil {
+		return err
+	}
+	defer release()
+
 	cluster, ok := GetCluster(clustername)
 	if !ok {
 		return errClusterDoesNotExist
@@ -86,7 +92,7 @@ func DeleteCluster(clustername string, force bool) error {
 
 	delete(config.Clusters, clustername)
 
-	return clusterconfigmanager.Save()
+	return saveconfig()
 }
 
 func newunmanagedcluster(name string, k8sversion string, drivername string) (*Cluster, error) {
@@ -126,8 +132,14 @@ func newunmanagedcluster(name string, k8sversion string, drivername string) (*Cl
 // It uses ValidName to check name validity, and also checks if a cluster with the
 // name already exists.
 func NewEmptyCluster(name string, k8sversion string, drivername string) error {
+	release, err := beginmutation()
+	if err != nil {
+		return err
+	}
+	defer release()
+
 	// Validate name
-	err := ValidateClusterName(name)
+	err = ValidateClusterName(name)
 	if err != nil {
 		return err
 	}
@@ -159,5 +171,5 @@ func NewEmptyCluster(name string, k8sversion string, drivername string) error {
 	}
 
 	config.Clusters[name] = newCluster
-	return clusterconfigmanager.Save()
+	return saveconfig()
 }

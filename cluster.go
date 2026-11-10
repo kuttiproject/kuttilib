@@ -189,6 +189,16 @@ func (c *Cluster) GetNode(nodename string) (*Node, bool) {
 // deleted. In some rare cases for some drivers, manual cleanup may be
 // needed after a forced delete.
 func (c *Cluster) DeleteNode(nodename string, force bool) error {
+	release, err := beginmutation()
+	if err != nil {
+		return err
+	}
+	defer release()
+
+	if !c.attached() {
+		return errClusterDoesNotExist
+	}
+
 	n, ok := c.nodes[nodename]
 	if !ok {
 		return errNodeNotFound
@@ -235,7 +245,17 @@ func (c *Cluster) DeleteNode(nodename string, force bool) error {
 // It uses ValidName to check name validity, and also checks if a node with the
 // name already exists.
 func (c *Cluster) NewUninitializedNode(nodename string) (*Node, error) {
-	err := c.ValidateNodeName(nodename)
+	release, err := beginmutation()
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+
+	if !c.attached() {
+		return nil, errClusterDoesNotExist
+	}
+
+	err = c.ValidateNodeName(nodename)
 	if err != nil {
 		return nil, err
 	}
@@ -348,7 +368,7 @@ func (c *Cluster) addnode(nodename string, nodetype string) (*Node, error) {
 	err = newnode.createhost()
 	if err == nil {
 		c.nodes[nodename] = newnode
-		err = clusterconfigmanager.Save()
+		err = saveconfig()
 	}
 
 	return newnode, err
@@ -356,7 +376,7 @@ func (c *Cluster) addnode(nodename string, nodetype string) (*Node, error) {
 
 func (c *Cluster) deletenodeentry(nodename string) error {
 	delete(c.nodes, nodename)
-	return clusterconfigmanager.Save()
+	return saveconfig()
 }
 
 func (c *Cluster) deletenode(nodename string, force bool) error {
@@ -371,4 +391,12 @@ func (c *Cluster) deletenode(nodename string, force bool) error {
 	}
 
 	return err
+}
+
+// attached reports whether this Cluster is still the one recorded in the
+// cluster state. It is false if the cluster was deleted, for example by
+// another process, after this object was obtained.
+// The caller must hold the lock taken by beginmutation.
+func (c *Cluster) attached() bool {
+	return config.Clusters[c.name] == c
 }

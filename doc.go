@@ -33,6 +33,22 @@
 // Cluster.ValidateNodeName also refuses a node whose machine name would
 // clash with a node in another cluster that uses the same driver.
 //
+// Concurrency
+//
+// Several processes may use the same workspace at the same time. Any
+// operation that changes cluster state (creating or deleting a cluster or
+// node, forwarding or unforwarding a port) takes an exclusive lock on a
+// lock file in the workspace's config directory for its whole duration,
+// including calls to drivers, and re-reads the state file under the lock.
+// Concurrent changes therefore run one after another, and none is lost.
+// Operations that only read state do not wait for the lock. The state file
+// is replaced atomically, so readers never see a partial file. If the state
+// file cannot be read, no state is shown, changes are refused, and the file
+// is left untouched. See ConfigError.
+//
+// The lock is advisory. Processes that use an older version of this
+// package do not honour it.
+//
 // Drivers
 //
 // The kuttilib package itself does not include any drivers. When

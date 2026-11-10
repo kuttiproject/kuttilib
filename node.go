@@ -207,7 +207,17 @@ func (n *Node) ForwardSSHPort(hostport int) error {
 
 // ForwardPort forwards a port of the node to the specified host port.
 func (n *Node) ForwardPort(hostport int, nodeport int) error {
-	err := n.Cluster().ensuredriver()
+	release, err := beginmutation()
+	if err != nil {
+		return err
+	}
+	defer release()
+
+	if !n.attached() {
+		return errNodeNotFound
+	}
+
+	err = n.Cluster().ensuredriver()
 	if err != nil {
 		return err
 	}
@@ -245,13 +255,23 @@ func (n *Node) ForwardPort(hostport int, nodeport int) error {
 	}
 
 	n.ports[nodeport] = hostport
-	return clusterconfigmanager.Save()
+	return saveconfig()
 }
 
 // UnforwardPort removes any mapping of the specified node port.
 func (n *Node) UnforwardPort(nodeport int) error {
+	release, err := beginmutation()
+	if err != nil {
+		return err
+	}
+	defer release()
+
+	if !n.attached() {
+		return errNodeNotFound
+	}
+
 	cluster := n.Cluster()
-	err := cluster.ensuredriver()
+	err = cluster.ensuredriver()
 	if err != nil {
 		return err
 	}
@@ -284,7 +304,7 @@ func (n *Node) UnforwardPort(nodeport int) error {
 	}
 
 	delete(n.ports, nodeport)
-	return clusterconfigmanager.Save()
+	return saveconfig()
 }
 
 // CheckHostPort checks if a host port is occupied in the current cluster.
@@ -360,4 +380,19 @@ func (n *Node) ensurehost() error {
 		n.host = host
 	}
 	return nil
+}
+
+// attached reports whether this Node is still the one recorded in the
+// cluster state. It is false if the node or its cluster was deleted, for
+// example by another process, after this object was obtained.
+// The caller must hold the lock taken by beginmutation.
+func (n *Node) attached() bool {
+	cluster := n.cluster
+	if cluster == nil {
+		cluster = config.Clusters[n.clusterName]
+	}
+
+	return cluster != nil &&
+		config.Clusters[cluster.name] == cluster &&
+		cluster.nodes[n.name] == n
 }
