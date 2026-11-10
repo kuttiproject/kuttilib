@@ -14,6 +14,7 @@ var (
 	errVersionDeprecated       = errors.New("version is deprecated")
 	errImageNotAvailable       = errors.New("image not available")
 	errNodeExists              = errors.New("node already exists")
+	errNodeNameConflict        = errors.New("node name conflicts with an existing node")
 	errNodeNotFound            = errors.New("node not found")
 	errNodeIsRunning           = errors.New("node is running")
 	errNodeCannotStart         = errors.New("cannot start node")

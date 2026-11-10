@@ -318,3 +318,54 @@ func testNodes(t *testing.T) {
 		t.Fatalf("node force delete failed with: %v", err)
 	}
 }
+
+// Cluster 'a-b' with node 'c', and cluster 'a' with node 'b-c', would
+// both map to the machine name 'a-b-c'.
+func TestNodeMachineNameConflict(t *testing.T) {
+	// The mock image was fetched by TestClusters, which runs earlier.
+	if err := kuttilib.NewEmptyCluster("conf-a", K8SVERSION1, DRIVER1); err != nil {
+		t.Fatalf("creating first cluster failed with: %v", err)
+	}
+	defer kuttilib.DeleteCluster("conf-a", true)
+
+	if err := kuttilib.NewEmptyCluster("conf", K8SVERSION1, DRIVER1); err != nil {
+		t.Fatalf("creating second cluster failed with: %v", err)
+	}
+	defer kuttilib.DeleteCluster("conf", true)
+
+	clustera, _ := kuttilib.GetCluster("conf-a")
+	clusterb, _ := kuttilib.GetCluster("conf")
+
+	// Both nodes would be called conf-a-n1.
+	if _, err := clustera.NewUninitializedNode("n1"); err != nil {
+		t.Fatalf("creating first node failed with: %v", err)
+	}
+	defer clustera.DeleteNode("n1", true)
+
+	if err := clusterb.ValidateNodeName("a-n1"); err == nil {
+		t.Error("node 'a-n1' in cluster 'conf' should conflict with node 'n1' in cluster 'conf-a'")
+	} else if !strings.Contains(err.Error(), "conflicts") || !strings.Contains(err.Error(), "conf-a-n1") {
+		t.Errorf("conflict error should name the machine. Got: %v", err)
+	}
+
+	if _, err := clusterb.NewUninitializedNode("a-n1"); err == nil {
+		t.Error("creating conflicting node should have failed. Didn't")
+	}
+
+	if len(clusterb.NodeNames()) != 0 {
+		t.Errorf("a rejected node was recorded in the cluster: %v", clusterb.NodeNames())
+	}
+
+	// A non-conflicting name in the same cluster works.
+	if err := clusterb.ValidateNodeName("a-n2"); err != nil {
+		t.Errorf("non-conflicting name was rejected: %v", err)
+	}
+
+	// Once the first node is gone, the name is available.
+	if err := clustera.DeleteNode("n1", true); err != nil {
+		t.Fatalf("deleting first node failed with: %v", err)
+	}
+	if err := clusterb.ValidateNodeName("a-n1"); err != nil {
+		t.Errorf("name should be available after the other node was deleted: %v", err)
+	}
+}

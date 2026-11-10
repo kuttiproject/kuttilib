@@ -29,6 +29,9 @@
 // Cluster and node names are DNS labels of 2 to 24 characters: lowercase
 // letters, digits and hyphens, starting with a letter and not ending with
 // a hyphen. See ValidName. A node name becomes the host name of the guest.
+// Drivers build machine names from the cluster and node names, so
+// Cluster.ValidateNodeName also refuses a node whose machine name would
+// clash with a node in another cluster that uses the same driver.
 //
 // Drivers
 //

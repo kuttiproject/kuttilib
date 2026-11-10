@@ -2,6 +2,7 @@ package kuttilib
 
 import (
 	"encoding/json"
+	"fmt"
 	"sort"
 	"time"
 
@@ -82,7 +83,9 @@ func (c *Cluster) Type() string {
 
 // ValidateNodeName checks for the validity of a node name.
 // It uses ValidName to check name validity, and also checks if a node name
-// already exists in the cluster.
+// already exists in the cluster. Finally, it checks that the machine name
+// the driver would derive for the node does not clash with that of a node
+// in any other cluster using the same driver.
 func (c *Cluster) ValidateNodeName(name string) error {
 	if !ValidName(name) {
 		return errInvalidName
@@ -92,6 +95,44 @@ func (c *Cluster) ValidateNodeName(name string) error {
 	_, ok := c.nodes[name]
 	if ok {
 		return errNodeExists
+	}
+
+	return c.checkMachineNameConflict(name)
+}
+
+// checkMachineNameConflict returns an error if the driver-qualified machine
+// name for a new node called nodename in this cluster would be the same as
+// that of an existing node in any cluster that uses the same driver.
+//
+// Drivers derive machine names from the cluster and node names with a
+// separator that is also valid inside names, so, for example, node 'c' in
+// cluster 'a-b' and node 'b-c' in cluster 'a' would both be called 'a-b-c'.
+func (c *Cluster) checkMachineNameConflict(nodename string) error {
+	err := c.ensuredriver()
+	if err != nil {
+		return err
+	}
+
+	qualifiedname := c.driver.QualifiedMachineName(nodename, c.name)
+
+	for _, other := range config.Clusters {
+		if other.driverName != c.driverName {
+			continue
+		}
+
+		for othernodename := range other.nodes {
+			if c.driver.QualifiedMachineName(othernodename, other.name) != qualifiedname {
+				continue
+			}
+
+			return fmt.Errorf(
+				"%w: machine name '%s' is already used by node '%s' in cluster '%s'",
+				errNodeNameConflict,
+				qualifiedname,
+				othernodename,
+				other.name,
+			)
+		}
 	}
 
 	return nil
