@@ -210,7 +210,7 @@ func (c *Cluster) DeleteNode(nodename string, force bool) error {
 		kuttilog.Printf(kuttilog.Info, "Stopping node %s...", nodename)
 		err := n.ForceStop()
 		if err != nil {
-			kuttilog.Printf(kuttilog.Quiet, "Error stopping node: %v. Some VirtualBox artifacts may be left behind.")
+			kuttilog.Printf(kuttilog.Quiet, "Error stopping node: %v. Some artifacts may be left behind.", err)
 		} else {
 			kuttilog.Printf(kuttilog.Info, "Node %s stopped.", nodename)
 		}
