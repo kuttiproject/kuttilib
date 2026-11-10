@@ -24,6 +24,12 @@
 // using the SetWorkspace method. See that method, and the package
 // github.com/kuttiproject/workspace for details.
 //
+// Names
+//
+// Cluster and node names are DNS labels of 2 to 24 characters: lowercase
+// letters, digits and hyphens, starting with a letter and not ending with
+// a hyphen. See ValidName. A node name becomes the host name of the guest.
+//
 // Drivers
 //
 // The kuttilib package itself does not include any drivers. When

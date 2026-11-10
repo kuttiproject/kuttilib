@@ -1,6 +1,7 @@
 package kuttilib_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/kuttiproject/drivercore"
@@ -56,7 +57,7 @@ func TestValidations(t *testing.T) {
 		t.Error("a valid name was returned as invalid")
 	}
 
-	namevalid = kuttilib.ValidName("invalidname")
+	namevalid = kuttilib.ValidName("invalid_name")
 	if namevalid {
 		t.Error("an invalid name was returned as valid")
 	}
@@ -76,11 +77,67 @@ func TestValidations(t *testing.T) {
 		t.Error("a valid cluster name was returned as invalid")
 	}
 
-	clustervalid = kuttilib.ValidateClusterName("invalidnewclust1")
+	clustervalid = kuttilib.ValidateClusterName("invalid_newclust1")
 	if clustervalid == nil {
 		t.Error("an invalid cluster name was returned as valid")
 	}
 
+}
+
+func TestNameRules(t *testing.T) {
+	valid := []string{
+		"ab",
+		"a1",
+		"node1",
+		"node-1",
+		"k8s-worker-01",
+		"validname1",
+		"invalidname", // Longer than the old 10 character limit.
+		strings.Repeat("a", kuttilib.MaxNameLength),
+		"a" + strings.Repeat("-", kuttilib.MaxNameLength-2) + "z",
+	}
+	for _, name := range valid {
+		if !kuttilib.ValidName(name) {
+			t.Errorf("name %q should be valid, but was rejected", name)
+		}
+	}
+
+	invalid := []string{
+		"",
+		"a", // Too short. Also looks like a Windows drive letter.
+		"1abc",
+		"-abc",
+		"abc-",
+		"Abc",
+		"ab_cd",
+		"ab cd",
+		"ab.cd",
+		"ab:cd",
+		"ab\n",
+		strings.Repeat("a", kuttilib.MaxNameLength+1),
+	}
+	for _, name := range invalid {
+		if kuttilib.ValidName(name) {
+			t.Errorf("name %q should be invalid, but was accepted", name)
+		}
+	}
+}
+
+// NamePattern and the length constants are separate declarations. They
+// must agree.
+func TestNameLimitsMatchPattern(t *testing.T) {
+	if kuttilib.ValidName(strings.Repeat("a", kuttilib.MinNameLength-1)) {
+		t.Errorf("a name of %d characters should be too short", kuttilib.MinNameLength-1)
+	}
+	if !kuttilib.ValidName(strings.Repeat("a", kuttilib.MinNameLength)) {
+		t.Errorf("a name of %d characters should be valid", kuttilib.MinNameLength)
+	}
+	if !kuttilib.ValidName(strings.Repeat("a", kuttilib.MaxNameLength)) {
+		t.Errorf("a name of %d characters should be valid", kuttilib.MaxNameLength)
+	}
+	if kuttilib.ValidName(strings.Repeat("a", kuttilib.MaxNameLength+1)) {
+		t.Errorf("a name of %d characters should be too long", kuttilib.MaxNameLength+1)
+	}
 }
 
 func TestDrivers(t *testing.T) {
