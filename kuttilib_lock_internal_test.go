@@ -15,10 +15,10 @@ func shortlockwaits(t *testing.T, timeout time.Duration) {
 		t.Fatalf("workspace setting failed with: %v", err)
 	}
 
-	oldtimeout, oldpoll := lockWaitTimeout, lockPollInterval
-	lockWaitTimeout, lockPollInterval = timeout, 10*time.Millisecond
+	oldtimeout := lockWaitTimeout
+	lockWaitTimeout = timeout
 	t.Cleanup(func() {
-		lockWaitTimeout, lockPollInterval = oldtimeout, oldpoll
+		lockWaitTimeout = oldtimeout
 		workspace.Reset()
 	})
 }

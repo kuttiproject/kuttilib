@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
-	"time"
 
 	"github.com/kuttiproject/workspace"
 )
@@ -127,36 +126,7 @@ func saveconfig() error {
 		return err
 	}
 
-	return atomicwritefile(path, data)
-}
-
-func atomicwritefile(path string, data []byte) error {
-	tmppath := fmt.Sprintf("%s.tmp-%d-%d", path, os.Getpid(), time.Now().UnixNano())
-
-	file, err := os.OpenFile(tmppath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o666)
-	if err != nil {
-		return err
-	}
-
-	_, err = file.Write(data)
-	if err == nil {
-		err = file.Sync()
-	}
-	if closeerr := file.Close(); err == nil {
-		err = closeerr
-	}
-	if err != nil {
-		os.Remove(tmppath)
-		return err
-	}
-
-	err = renamereplace(tmppath, path)
-	if err != nil {
-		os.Remove(tmppath)
-		return err
-	}
-
-	return nil
+	return workspace.AtomicWriteFile(path, data)
 }
 
 // loadconfig replaces the in-memory state with the contents of the state
