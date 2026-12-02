@@ -191,6 +191,13 @@ func (c *Cluster) GetNode(nodename string) (*Node, bool) {
 // if it is running. The force parameter causes the node to be stopped and
 // deleted. In some rare cases for some drivers, manual cleanup may be
 // needed after a forced delete.
+//
+// The node's machine is always deleted through the driver first, also if
+// the status of the node is Unknown or Error. If the driver cannot delete
+// the machine, for example because the machine does not exist any more, or
+// because the driver is not available, the node record is kept and an
+// error is returned. The force parameter removes the record anyway, and
+// logs a warning that the machine may need manual cleanup.
 func (c *Cluster) DeleteNode(nodename string, force bool) error {
 	release, err := beginmutation()
 	if err != nil {
@@ -212,7 +219,11 @@ func (c *Cluster) DeleteNode(nodename string, force bool) error {
 	if nodestatus == NodeStatusUnknown ||
 		nodestatus == NodeStatusError {
 
-		return c.deletenodeentry(nodename)
+		// The machine cannot be reached, or its state is not known. It may
+		// still exist, so the driver is asked to delete it. There is
+		// nothing to stop or unmap.
+		kuttilog.Printf(kuttilog.Info, "Node %s has status %s. Asking the driver to delete its machine...", nodename, nodestatus)
+		return c.deletenode(nodename, force)
 	}
 
 	if nodestatus == NodeStatusRunning {
@@ -391,18 +402,33 @@ func (c *Cluster) deletenodeentry(nodename string) error {
 	return saveconfig()
 }
 
+// deletenode asks the driver to delete the machine of a node, and then
+// removes the node record. If the driver cannot delete the machine, the
+// record is kept and the error is returned. If force is true, the record
+// is removed anyway, and the failure is logged as a warning.
 func (c *Cluster) deletenode(nodename string, force bool) error {
 	err := c.ensuredriver()
+	if err == nil {
+		err = c.driver.DeleteMachine(nodename, c.name)
+	}
+
 	if err != nil {
-		return err
+		if !force {
+			return fmt.Errorf(
+				"the machine could not be deleted: %w. The node record was kept. Delete with force to remove the record anyway",
+				err,
+			)
+		}
+
+		kuttilog.Printf(
+			kuttilog.Quiet,
+			"Warning: The machine of node '%s' could not be deleted: %v. The node record was removed anyway. The machine may need manual cleanup.",
+			nodename,
+			err,
+		)
 	}
 
-	err = c.driver.DeleteMachine(nodename, c.name)
-	if err == nil || force {
-		err = c.deletenodeentry(nodename)
-	}
-
-	return err
+	return c.deletenodeentry(nodename)
 }
 
 // attached reports whether this Cluster is still the one recorded in the

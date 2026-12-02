@@ -172,21 +172,26 @@ func TestUnavailableDriverClusterOperations(t *testing.T) {
 		wantdrivererror(t, "ValidateNodeName", cluster.ValidateNodeName("newnode"))
 	})
 
-	// DeleteNode must not panic. What it returns is covered by the tests
-	// of DeleteNode on nodes with unknown or error status.
-	nopanic(t, "Cluster.DeleteNode", func() {
-		_ = cluster.DeleteNode(missingNode, false)
-	})
+	// DeleteNode and DeleteNode with force are covered by the tests of
+	// DeleteNode on nodes whose machine cannot be reached.
 
-	// The empty cluster cannot be deleted, as without the driver it is
-	// not known whether a network has to be deleted. The cluster stays.
-	for _, force := range []bool{false, true} {
-		nopanic(t, "DeleteCluster", func() {
-			wantdrivererror(t, "DeleteCluster", kuttilib.DeleteCluster(emptyCluster, force))
-		})
-		if _, ok := kuttilib.GetCluster(emptyCluster); !ok {
-			t.Fatalf("cluster was deleted (force %v), though its driver is missing", force)
+	// The empty cluster cannot be deleted without force, as without the
+	// driver it is not known whether a network has to be deleted.
+	nopanic(t, "DeleteCluster", func() {
+		wantdrivererror(t, "DeleteCluster", kuttilib.DeleteCluster(emptyCluster, false))
+	})
+	if _, ok := kuttilib.GetCluster(emptyCluster); !ok {
+		t.Fatal("cluster was deleted without force, though its driver is missing")
+	}
+
+	// Force removes the record.
+	nopanic(t, "DeleteCluster with force", func() {
+		if err := kuttilib.DeleteCluster(emptyCluster, true); err != nil {
+			t.Errorf("DeleteCluster with force failed with: %v", err)
 		}
+	})
+	if _, ok := kuttilib.GetCluster(emptyCluster); ok {
+		t.Error("cluster was not deleted by DeleteCluster with force")
 	}
 }
 

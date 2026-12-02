@@ -56,6 +56,11 @@ func GetCluster(name string) (*Cluster, bool) {
 
 // DeleteCluster deletes a cluster.
 // Currently, the cluster must be empty.
+//
+// If the cluster's driver has to delete a network, and cannot, or if the
+// driver is not available, the cluster is not deleted and an error is
+// returned. The force parameter removes the cluster record anyway, and
+// logs a warning that a network may need manual cleanup.
 func DeleteCluster(clustername string, force bool) error {
 	release, err := beginmutation()
 	if err != nil {
@@ -73,13 +78,19 @@ func DeleteCluster(clustername string, force bool) error {
 	}
 
 	// Without the driver, it cannot be known whether a network has to be
-	// deleted, so the cluster is not deleted.
+	// deleted.
 	err = cluster.ensuredriver()
 	if err != nil {
-		return err
-	}
+		if !force {
+			return err
+		}
 
-	if cluster.driver.UsesPerClusterNetworking() {
+		kuttilog.Printf(
+			kuttilog.Quiet,
+			"Warning: %v. The cluster record was removed anyway. A network may need manual cleanup.",
+			err,
+		)
+	} else if cluster.driver.UsesPerClusterNetworking() {
 		kuttilog.Println(kuttilog.Info, "Deleting network...")
 		err := cluster.deletenetwork()
 		if err != nil {
