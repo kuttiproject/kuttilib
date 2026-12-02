@@ -59,7 +59,10 @@ func (c *Cluster) DriverName() string {
 }
 
 // Driver returns the Driver associated with
-// this cluster.
+// this cluster, or nil if the driver is not available. This
+// happens, for example, if the cluster was created on another
+// platform, or with another build of kutti. DriverName still
+// reports the name of the missing driver.
 func (c *Cluster) Driver() *Driver {
 	result, _ := GetDriver(c.driverName)
 	return result
@@ -226,7 +229,12 @@ func (c *Cluster) DeleteNode(nodename string, force bool) error {
 		}
 	}
 
-	if c.Driver().UsesNATNetworking() {
+	err = c.ensuredriver()
+	if err != nil {
+		return err
+	}
+
+	if c.driver.UsesNATNetworking() {
 		// Unmap ports
 		kuttilog.Println(kuttilog.Info, "Unmapping ports...")
 		for key := range n.ports {
@@ -317,7 +325,7 @@ func (c *Cluster) ensuredriver() error {
 		driver, ok := drivercore.GetDriver(c.driverName)
 		if !ok {
 			c.status = "DriverNotPresent"
-			return errDriverDoesNotExist
+			return fmt.Errorf("%w: '%s'", errDriverDoesNotExist, c.driverName)
 		}
 
 		c.driver = driver
@@ -339,8 +347,12 @@ func (c *Cluster) createnetwork() error {
 }
 
 func (c *Cluster) deletenetwork() error {
-	c.ensuredriver()
-	err := c.driver.DeleteNetwork(c.name)
+	err := c.ensuredriver()
+	if err != nil {
+		return err
+	}
+
+	err = c.driver.DeleteNetwork(c.name)
 	if err != nil {
 		c.status = "NetworkDeleteError"
 		return err

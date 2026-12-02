@@ -72,7 +72,14 @@ func DeleteCluster(clustername string, force bool) error {
 		return errClusterNotEmpty
 	}
 
-	if cluster.Driver().UsesPerClusterNetworking() {
+	// Without the driver, it cannot be known whether a network has to be
+	// deleted, so the cluster is not deleted.
+	err = cluster.ensuredriver()
+	if err != nil {
+		return err
+	}
+
+	if cluster.driver.UsesPerClusterNetworking() {
 		kuttilog.Println(kuttilog.Info, "Deleting network...")
 		err := cluster.deletenetwork()
 		if err != nil {

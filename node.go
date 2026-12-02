@@ -83,7 +83,12 @@ func (n *Node) IPAddress() string {
 // is running, or an empty string if not. If the Driver
 // uses NAT networking, the host is "localhost".
 func (n *Node) SSHAddress() string {
-	if n.Cluster().Driver().UsesNATNetworking() {
+	c, err := n.clusterwithdriver()
+	if err != nil {
+		return ""
+	}
+
+	if c.driver.UsesNATNetworking() {
 		port, ok := n.Ports()[22]
 		if !ok {
 			return ""
@@ -91,7 +96,7 @@ func (n *Node) SSHAddress() string {
 		return fmt.Sprintf("localhost:%v", port)
 
 	}
-	err := n.ensurehost()
+	err = n.ensurehost()
 	if err != nil {
 		return ""
 	}
@@ -99,16 +104,40 @@ func (n *Node) SSHAddress() string {
 	return n.host.SSHAddress()
 }
 
-// Cluster returns the Cluster this node belongs to.
+// Cluster returns the Cluster this node belongs to, or nil if the
+// cluster no longer exists, for example because another process deleted
+// it after this Node was obtained.
 func (n *Node) Cluster() *Cluster {
 	if n.cluster == nil {
 		n.cluster = config.Clusters[n.clusterName]
-		n.cluster.ensuredriver()
+		if n.cluster != nil {
+			// A missing driver is reported by the operations that need it.
+			_ = n.cluster.ensuredriver()
+		}
 	}
 	return n.cluster
 }
 
-// Status returns the current status of this node.
+// clusterwithdriver returns the Cluster this node belongs to, after
+// making sure that its driver is available. It returns an error if the
+// cluster no longer exists, or if its driver is not available.
+func (n *Node) clusterwithdriver() (*Cluster, error) {
+	c := n.Cluster()
+	if c == nil {
+		return nil, errClusterDoesNotExist
+	}
+
+	err := c.ensuredriver()
+	if err != nil {
+		return nil, err
+	}
+
+	return c, nil
+}
+
+// Status returns the current status of this node. It is NodeStatusError
+// if the node's machine cannot be reached, which includes the case where
+// the driver of the node's cluster is not available.
 func (n *Node) Status() NodeStatus {
 	err := n.ensurehost()
 	if err != nil {
@@ -310,6 +339,10 @@ func (n *Node) UnforwardPort(nodeport int) error {
 // CheckHostPort checks if a host port is occupied in the current cluster.
 func (n *Node) CheckHostPort(hostport int) error {
 	c := n.Cluster()
+	if c == nil {
+		return errClusterDoesNotExist
+	}
+
 	return c.CheckHostPort(hostport)
 }
 
@@ -371,7 +404,11 @@ func (n *Node) createhost() error {
 
 func (n *Node) ensurehost() error {
 	if n.host == nil {
-		c := n.Cluster()
+		c, err := n.clusterwithdriver()
+		if err != nil {
+			return err
+		}
+
 		host, err := c.driver.GetMachine(n.name, c.name)
 		if err != nil {
 			return err
