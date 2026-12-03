@@ -37,6 +37,11 @@ func Clusters() []*Cluster {
 }
 
 // ForEachCluster iterates over clusters.
+//
+// On each iteration, the callback function f is
+// invoked with the Cluster as a parameter. If the
+// function returns true, iteration stops. The order
+// of iteration is not specified.
 func ForEachCluster(f func(*Cluster) bool) {
 	for _, cluster := range config.Clusters {
 		if cancel := f(cluster); cancel {

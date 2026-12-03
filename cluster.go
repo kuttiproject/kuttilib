@@ -34,7 +34,8 @@ type clusterdata struct {
 // which the Nodes in the cluster will be created.
 //
 // The Driver and Version are selected while creating the
-//  cluster, and cannot be changed later.
+//
+//	cluster, and cannot be changed later.
 type Cluster struct {
 	name        string
 	driverName  string
@@ -172,7 +173,8 @@ func (c *Cluster) Nodes() []*Node {
 //
 // On each iteration, the callback function f is
 // invoked with the Node as a parameter. If the
-// function returns false, iteration stops.
+// function returns true, iteration stops. The order
+// of iteration is not specified.
 func (c *Cluster) ForEachNode(f func(*Node) bool) {
 	for _, node := range c.nodes {
 		if cancel := f(node); cancel {

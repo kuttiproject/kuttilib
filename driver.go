@@ -112,6 +112,15 @@ func (d *Driver) Versions() []*Version {
 }
 
 // ForEachVersion iterates over available versions for this driver.
+//
+// On each iteration, the callback function f is
+// invoked with the Version as a parameter. If the
+// function returns true, iteration stops. Versions
+// are visited in the order the driver lists its
+// images; unlike Versions, ForEachVersion does not
+// sort them. If the driver cannot list its images,
+// ForEachVersion returns the error and does not
+// call f.
 func (d *Driver) ForEachVersion(f func(*Version) bool) error {
 	driver := d.vmdriver
 

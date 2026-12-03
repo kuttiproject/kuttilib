@@ -30,8 +30,13 @@ func Drivers() []*Driver {
 // ForEachDriver iterates over Drivers.
 //
 // On each iteration, the callback function f is
-// invoked with the Driver as a parameter. If the
-// function returns false, iteration stops.
+// invoked with the Driver as a parameter. The order
+// of iteration is not specified. If the function
+// returns false, iteration stops.
+//
+// This is the opposite of ForEachCluster, ForEachNode
+// and ForEachVersion, where returning true stops the
+// iteration.
 func ForEachDriver(f func(*Driver) bool) {
 	drivercore.ForEachDriver(func(vd drivercore.Driver) bool {
 		d := &Driver{vmdriver: vd}
